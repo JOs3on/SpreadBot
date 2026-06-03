@@ -1,0 +1,2 @@
+- [ ] 1. Test hyper 
+- [ ] 2. Build paper trading tester

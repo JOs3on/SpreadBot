@@ -1,6 +1,6 @@
 # SpreadBot: Cross-Exchange Cointegration Arbitrage
 
-SpreadBot is a statistical arbitrage system designed to detect and exploit cointegration discrepancies between gold-pegged tokens (**PAXG** and **XAUT**) across multiple exchanges, specifically **Hyperliquid** and **Aster**.
+SpreadBot is a statistical arbitrage system designed to detect and exploit cointegration discrepancies between gold-pegged tokens (**PAXG** and **XAUT**) across multiple exchanges, specifically **Hyperliquid**, **Aster**, and **dYdX**.
 
 ## Overview
 
@@ -10,55 +10,71 @@ The bot identifies "dislocations" in the price spread between PAXG and XAUT. Whe
 
 Once the spread reverts to its mean, the positions are closed for a profit.
 
-## Key Features
+---
 
-- **Multi-Exchange Data Fetching**: Pulls historical 1-minute OHLCV candles from Hyperliquid, Aster, and dYdX to analyze cointegration.
-- **Offline Cointegration Analysis**: 
-    - Uses OLS regression to find the hedge ratio ($\beta$) and intercept ($\alpha$).
-    - Performs Augmented Dickey-Fuller (ADF) tests to confirm the spread is stationary.
-- **Ornstein-Uhlenbeck (OU) Optimization**:
-    - Calculates the mathematical **half-life of mean reversion** and uses it to set optimal time-based stop-losses.
-- **Vectorized Backtesting**:
-    - Runs grid-search simulations over multiple parameter sets (Entry Z, Exit Z, Max Hold Time) to find the highest Sharpe Ratio.
-- **Real-Time Spread Monitoring (V2)**:
-    - Connects simultaneously to **Hyperliquid (PAXG)** and **Aster (XAUT)** via WebSockets.
-    - Maintains a **dynamic 120-minute rolling Z-score window** for agile real-time signal detection.
-- **Paper Trading Engine**:
-    - Simulates trade execution and logs PnL to CSV for strategy validation before risking real capital.
+## Suite of Tools & Scripts
 
-## Completed Milestones
+### Core Cointegration & Analysis
+- **`data_fetcher.py`**: Fetches historical 1-minute OHLCV candles from Hyperliquid, Aster, and dYdX.
+- **`analyzer.py` / `analyzer_multi.py`**: Performs Engle-Granger cointegration testing, OLS regression to find hedge ratio ($\beta$) and intercept ($\alpha$), and ADF tests.
+- **`backtester.py`**: A vectorized grid-search backtester to evaluate entry/exit Z-scores, maximum hold times, stop losses, and fee structures.
 
-- [x] **Milestone 1**: 1-minute historical data fetching and Engle-Granger cointegration testing.
-- [x] **Milestone 2**: Real-time spread construction via Hyperliquid WebSockets.
-- [x] **Milestone 3a**: Basic paper trading system with static parameters.
-- [x] **Milestone 3b**: Strategy optimization (OU Half-life, Grid search) and V2 Dual-Exchange Paper Trader.
+### Simulations & Modeling
+- **`ou_simulator.py`**: Simulates spreads using the Ornstein-Uhlenbeck process to study mean reversion and half-life behaviors.
+- **`profit_surface.py`**: Generates 3D parameter optimization plots representing Sharpe Ratio or net returns across entry/exit Z-score grids.
+- **`mc_plots.py`**: Runs Monte Carlo simulations of the trading strategy to forecast equity distributions, ruin probabilities, and drawdowns.
 
-## Next Steps (Milestone 4)
+### Real-Time & Utilities
+- **`tick_logger.py`**: Connects to WebSockets (e.g. Aster, dYdX) to stream and log real-time tick data for subsequent microstructural analysis.
+- **`equity_plots.py`**: Visualizes backtest performance, drawdown charts, and equity curves.
 
-- **Actual Trade Execution**: Integrate the Hyperliquid SDK to execute real market orders.
-- **Secure Key Management**: Implement `.env` loader for API/Wallet credentials.
-- **Live Performance Tracking**: Monitor execution slippage and funding rate impacts.
+---
+
+## Real-Time Paper Trading Engine (Phase 4)
+
+Located in **`cointegration/paper_engine.py`**, this is a production-grade, multi-strategy, real-time paper trading engine supporting:
+- **WebSockets Feed**: Streaming prices from Aster & dYdX with automatic REST API polling fallback for low-liquidity pairs.
+- **State Machine**: Full exit condition execution (take profit, stop loss, time stop, reversion overshoot) matching the backtester.
+- **Margin & Leverage**: Margin ratio tracking per strategy, automatic margin calls, and ruin halts.
+- **Sizing Modes**: Fixed size, Compound, or Kelly/Half-Kelly sizing based on historical win/loss variances.
+- **Risk Guardrails**: Automated halts on Max Drawdown, Daily Loss Limits, and Consecutive Losses.
+- **Persistence**: Graceful shutdown saves states and reloads them on restart.
+
+### Launching the Paper Engine
+
+To run with a config file:
+```bash
+python cointegration/paper_engine.py --config engine_config.json
+```
+
+Or with inline arguments (single strategy):
+```bash
+python cointegration/paper_engine.py \
+    --paxg-exchange aster \
+    --xaut-exchange aster \
+    --leverage 3.0 \
+    --sizing kelly \
+    --entry-z 0.5 \
+    --exit-z 0.0
+```
+
+---
 
 ## Setup and Usage
 
-1. **Environment**:
+1. **Environment Setup**:
    ```bash
    python -m venv .venv
    source .venv/bin/activate
    pip install pandas statsmodels requests matplotlib websockets numpy
    ```
 
-2. **Run Analysis**:
+2. **Run Cointegration Analysis**:
    ```bash
-   python cointegration/data_fetcher.py # Fetch 24h data
-   python cointegration/analyzer_multi.py # Test across exchanges
-   python cointegration/backtester.py # Find optimal params
-   ```
-
-3. **Launch Paper Trader**:
-   ```bash
-   python cointegration/paper_trader.py
+   python cointegration/data_fetcher.py --days 30
+   python cointegration/analyzer_multi.py
+   python cointegration/backtester.py
    ```
 
 ---
-*Note: This is an experimental trading project. Past performance in paper trading does not guarantee real-world results.*
+*Disclaimer: This is an experimental trading project. Past paper performance does not guarantee real-world results.*
